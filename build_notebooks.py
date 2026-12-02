@@ -9,7 +9,7 @@ def nb(cells):
 
 # ---------------------------------------------------------------- Exp 2
 exp2 = nb([
-("md", """# Experiment 2 - Logistic Regression for Medical Diagnosis
+("md", """# Extra - Logistic Regression for Medical Diagnosis
 
 Dataset: **Breast Cancer** (built into scikit-learn, no download needed).
 
@@ -61,7 +61,7 @@ print(confusion_matrix(y_test, y_pred))"""),
 
 # ---------------------------------------------------------------- Naive Bayes
 nbayes = nb([
-("md", """# MultinomialNB - Spam detection (Naive Bayes)
+("md", """# Experiment 4 - Naive Bayes (MultinomialNB text classification / spam detection)
 
 The chat only gave this snippet:
 
@@ -106,7 +106,7 @@ print(confusion_matrix(y_test, y_pred))"""),
 
 # ---------------------------------------------------------------- Exp 5
 exp5 = nb([
-("md", """# Experiment 5 - Polynomial Regression with Learning Rate and Regularization
+("md", """# Extra - Polynomial Regression with Learning Rate and Regularization
 
 Dataset: **Adult income** (OpenML, downloaded automatically by `fetch_openml`).
 
@@ -207,7 +207,7 @@ else:
     print("Using existing leaf_dataset/ folder")'''
 
 lab5 = nb([
-("md", """# Lab 5 - Feedforward Neural Network (MLP) vs CNN on leaf images
+("md", """# Experiment 5 - Feedforward Neural Network (MLP) vs CNN on leaf images
 
 Train a plain feedforward network and a CNN on the same leaf images and compare their accuracy.
 
@@ -313,7 +313,188 @@ print("CNN Accuracy:", accuracy(cnn))"""),
 because they extract spatial features, but this is not guaranteed - it depends on the data and training."""),
 ])
 
-for name, n in [("exp2_logistic_regression", exp2), ("multinomial_nb_spam_detection", nbayes),
-                ("exp5_polynomial_regression_sgd", exp5), ("lab5_mlp_vs_cnn_leaf", lab5)]:
+# ---------------------------------------------------------------- Exp 1 EDA
+exp1 = nb([
+("md", """# Experiment 1 - Exploratory Data Analysis (EDA)
+
+A small dataset, kept simple: the **Titanic** passenger data (downloaded from OpenML, ~1300 rows).
+EDA steps: look at the data -> summary stats -> missing values -> distributions -> relationships -> correlation.
+
+Install: `pip install pandas matplotlib scikit-learn`"""),
+("code", """# Optional: use the OS certificate store if available (fixes SSL errors on some machines)
+try:
+    import truststore; truststore.inject_into_ssl()
+except ImportError:
+    pass
+
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import fetch_openml
+
+# Step 1: Load data
+df = fetch_openml("titanic", version=1, as_frame=True, parser="liac-arff").frame
+df = df[['survived', 'pclass', 'sex', 'age', 'sibsp', 'parch', 'fare', 'embarked']]
+df['survived'] = df['survived'].astype(int)
+df['pclass'] = df['pclass'].astype(int)"""),
+("code", """# Step 2: First look
+print("Shape:", df.shape)
+df.head()"""),
+("code", """# Step 3: Data types and summary statistics
+df.info()
+df.describe()"""),
+("code", """# Step 4: Missing values
+print(df.isnull().sum())"""),
+("code", """# Step 5: Handle missing values
+df['age'] = df['age'].fillna(df['age'].median())
+df['fare'] = df['fare'].fillna(df['fare'].median())
+df['embarked'] = df['embarked'].fillna(df['embarked'].mode()[0])
+print("Missing after cleaning:", df.isnull().sum().sum())"""),
+("code", """# Step 6: Distributions (univariate)
+fig, ax = plt.subplots(1, 3, figsize=(15, 4))
+df['age'].hist(bins=30, ax=ax[0]);  ax[0].set_title("Age")
+df['fare'].hist(bins=30, ax=ax[1]); ax[1].set_title("Fare")
+df['sex'].value_counts().plot(kind='bar', ax=ax[2]); ax[2].set_title("Sex")
+plt.show()"""),
+("code", """# Step 7: Relationships with survival (bivariate)
+fig, ax = plt.subplots(1, 3, figsize=(15, 4))
+df.groupby('sex')['survived'].mean().plot(kind='bar', ax=ax[0]);    ax[0].set_title("Survival rate by sex")
+df.groupby('pclass')['survived'].mean().plot(kind='bar', ax=ax[1]); ax[1].set_title("Survival rate by class")
+df.boxplot(column='age', by='survived', ax=ax[2]);                  ax[2].set_title("Age vs survived")
+plt.suptitle("")
+plt.show()"""),
+("code", """# Step 8: Correlation heatmap (numeric columns)
+corr = df.select_dtypes('number').corr()
+plt.figure(figsize=(6, 5))
+plt.imshow(corr, cmap='coolwarm', vmin=-1, vmax=1)
+plt.colorbar()
+plt.xticks(range(len(corr)), corr.columns, rotation=45)
+plt.yticks(range(len(corr)), corr.columns)
+plt.title("Correlation matrix")
+plt.show()
+corr['survived'].sort_values()"""),
+("md", """## Conclusions
+- Women survived far more often than men; 1st class far more than 3rd class.
+- `age` had missing values (filled with the median).
+- Survival correlates most with passenger class and fare (higher fare = better chance)."""),
+])
+
+# ---------------------------------------------------------------- Exp 2 KNN + KD tree
+exp2k = nb([
+("md", """# Experiment 2 - K-Nearest Neighbours with a KD-Tree
+
+KNN predicts the class of a point by majority vote of its *k* nearest training points. A **KD-tree** is a
+space-partitioning data structure that finds those neighbours quickly, without comparing against every point (brute force).
+
+Dataset: **Wine** (built into scikit-learn).
+
+Install: `pip install scikit-learn`"""),
+("code", """import time
+import numpy as np
+from sklearn.datasets import load_wine
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier, KDTree
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# Step 1: Load dataset
+data = load_wine()
+X, y = data.data, data.target
+
+# Step 2: Split + scale (KNN uses distances, so scaling matters)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+sc = StandardScaler()
+X_train = sc.fit_transform(X_train)
+X_test = sc.transform(X_test)"""),
+("code", """# Step 3: KNN using a KD-tree
+model = KNeighborsClassifier(n_neighbors=5, algorithm='kd_tree')
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print("Confusion Matrix:")
+print(confusion_matrix(y_test, y_pred))"""),
+("code", """# Step 4: Choose the best k
+for k in [1, 3, 5, 7, 9, 11]:
+    m = KNeighborsClassifier(n_neighbors=k, algorithm='kd_tree').fit(X_train, y_train)
+    print(f"k={k:2d}  accuracy={m.score(X_test, y_test):.3f}")"""),
+("code", """# Step 5: Use the KD-tree directly: find the 3 nearest training points of one test sample
+tree = KDTree(X_train, leaf_size=10)
+dist, idx = tree.query(X_test[:1], k=3)
+print("Nearest neighbour indices:", idx[0])
+print("Distances:", dist[0].round(3))
+print("Their classes:", y_train[idx[0]], "| true class of test sample:", y_test[0])"""),
+("code", """# Step 6: KD-tree vs brute force - same answers, different speed (shown on a bigger random dataset)
+rng = np.random.RandomState(0)
+big_X = rng.rand(50000, 3)
+big_y = (big_X.sum(axis=1) > 1.5).astype(int)
+queries = rng.rand(2000, 3)
+
+for algo in ['brute', 'kd_tree']:
+    m = KNeighborsClassifier(n_neighbors=5, algorithm=algo).fit(big_X, big_y)
+    t = time.time(); m.predict(queries)
+    print(f"{algo:8s} predict time: {time.time() - t:.3f}s")"""),
+("md", """## Viva notes
+- **KNN**: lazy, supervised; predicts by majority vote of the k closest points.
+- **KD-tree**: binary tree that splits the space one dimension at a time -> fast neighbour search (best for low dimensions).
+- Small k = noisy/overfit; large k = smoother/underfit.
+- Always scale features first because KNN depends on distance."""),
+])
+
+# ---------------------------------------------------------------- Exp 3 SVM
+exp3 = nb([
+("md", """# Experiment 3 - Support Vector Machine (SVM)
+
+SVM finds the boundary (hyperplane) that separates classes with the **maximum margin**. Kernels let it separate non-linear data.
+
+Dataset: **Breast Cancer** (built into scikit-learn).
+
+Install: `pip install scikit-learn`"""),
+("code", """from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+# Step 1: Load dataset
+data = load_breast_cancer()
+X, y = data.data, data.target
+
+# Step 2: Split
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Step 3: Feature scaling
+sc = StandardScaler()
+X_train = sc.fit_transform(X_train)
+X_test = sc.transform(X_test)
+
+# Step 4: Train SVM
+model = SVC(kernel='rbf', C=1.0, gamma='scale')
+model.fit(X_train, y_train)
+
+# Step 5: Predict + evaluate
+y_pred = model.predict(X_test)
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print("Confusion Matrix:")
+print(confusion_matrix(y_test, y_pred))
+print(classification_report(y_test, y_pred, target_names=data.target_names))"""),
+("code", """# Step 6: Compare kernels
+for kernel in ['linear', 'poly', 'rbf', 'sigmoid']:
+    m = SVC(kernel=kernel).fit(X_train, y_train)
+    print(f"{kernel:8s} accuracy = {m.score(X_test, y_test):.4f}")"""),
+("code", """# Step 7: Effect of C (regularization) with the linear kernel
+for C in [0.01, 0.1, 1, 10, 100]:
+    m = SVC(kernel='linear', C=C).fit(X_train, y_train)
+    print(f"C={C:<6} accuracy = {m.score(X_test, y_test):.4f}  support vectors = {m.n_support_.sum()}")"""),
+("md", """## Viva notes
+- **Hyperplane**: decision boundary; **margin**: gap between it and the closest points; **support vectors**: those closest points.
+- **Kernel**: trick to handle non-linear data (linear, poly, rbf, sigmoid).
+- **C**: high C = less tolerance for misclassification (risk of overfit); low C = wider margin.
+- Scaling is important for SVM."""),
+])
+
+for name, n in [("exp1_exploratory_data_analysis", exp1), ("exp2_knn_kdtree", exp2k),
+                ("exp3_svm", exp3), ("exp4_naive_bayes", nbayes),
+                ("exp5_mlp_vs_cnn_leaf", lab5),
+                ("extra_logistic_regression_medical", exp2), ("extra_polynomial_regression_sgd", exp5)]:
     nbf.write(n, f"notebooks/{name}.ipynb")
     print("wrote", name)
