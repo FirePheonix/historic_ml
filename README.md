@@ -22,3 +22,8 @@ pip install -r requirements.txt
 jupyter lab
 ```
 `build_notebooks.py` regenerates the notebooks (without outputs).
+
+## abcd/ - Practical paper Sets A, B, C & D
+
+One notebook per experiment (executed, outputs saved): `set_a_exp1_kdtree_nearest_neighbour`, `set_a_exp2_linear_regression`, `set_b_exp3_logistic_regression`, `set_b_exp4_decision_tree`, `set_c_exp5_svm_linear`, `set_c_exp6_mlp_xor`, `set_d_exp7_activation_functions`, `set_d_exp8_kdtree_variant`. `abcd/build_abcd.py` regenerates them.
+
