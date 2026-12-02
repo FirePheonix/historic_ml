@@ -1,5 +1,7 @@
 ﻿# historic_ml
 
+https://chatgpt.com/share/6b0fbb10-c7d4-83e8-b203-e06c53d7b82d 
+
 Machine-learning lab notebooks. Every notebook was executed end-to-end and the outputs are saved in the `.ipynb` files.
 
 | # | Notebook | Topic | Dataset | Saved result |
